@@ -35,7 +35,7 @@ As regras para mudar o código, para pessoas e agentes de IA, estão em [AGENTS.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/marca/icones/cor-escuro.svg"><img src="docs/marca/icones/cor-claro.svg" width="20" height="20" alt=""></picture>&nbsp; A marca
 
-Uma cor só, sempre chapada, com o nome em preto. No claro, a janela inteira é amarela. No escuro, o amarelo fica na placa atrás do nome.
+Uma cor só, sempre chapada. No claro, a janela inteira é amarela. No escuro, o amarelo fica na placa atrás do nome.
 
 <img src="docs/marca/paleta.png" alt="Amarelo #FFC100, preto #0A0A0A e texto no claro #7A5800" width="432">
 
