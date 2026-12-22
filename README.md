@@ -31,8 +31,6 @@ git clone https://github.com/PHMFG/weaver
 cd weaver && git config core.hooksPath .githooks && cargo xtask verificar
 ```
 
-As regras para mudar o código, para pessoas e agentes de IA, estão em [AGENTS.md](AGENTS.md).
-
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/marca/icones/cor-escuro.svg"><img src="docs/marca/icones/cor-claro.svg" width="20" height="20" alt=""></picture>&nbsp; A marca
 
 Uma cor só, sempre chapada. No claro, a janela inteira é amarela. No escuro, o amarelo fica na placa atrás do nome.
