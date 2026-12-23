@@ -45,4 +45,4 @@ Uma cor só, sempre chapada. No claro, a janela inteira é amarela. No escuro, o
 
 ## Licença
 
-A licença ainda não foi escolhida. Por enquanto, você pode ler o código, mas não tem permissão para usar em outro projeto.
+Todos os direitos reservados. Você pode ler o código, mas não pode copiar, modificar, distribuir, vender nem oferecer como serviço. O texto está em [LICENSE](LICENSE).
