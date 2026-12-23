@@ -45,4 +45,4 @@ Uma cor só, sempre chapada. No claro, a janela inteira é amarela. No escuro, o
 
 ## Licença
 
-A licença ainda não foi escolhida. Por enquanto, você pode ler o código, mas não tem permissão para usar em outro projeto.
+O código é público, mas não é aberto. Uma pessoa pode usar e modificar só para uso pessoal. Uma empresa pode instalar e hospedar para uso próprio, sem modificar. Ninguém pode distribuir, vender nem oferecer como serviço. O texto que vale está em [LICENSE](LICENSE).
