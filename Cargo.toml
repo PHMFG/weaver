@@ -8,8 +8,8 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
-rookery-ui = { git = "https://github.com/PHMFG/rookery", tag = "v0.1.0" }
-rookery-store = { git = "https://github.com/PHMFG/rookery", tag = "v0.1.0" }
+rookery-ui = { git = "https://github.com/PHMFG/rookery", tag = "v0.3.0" }
+rookery-store = { git = "https://github.com/PHMFG/rookery", tag = "v0.3.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

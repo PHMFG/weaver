@@ -3,33 +3,33 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const PASTAS_IGNORADAS: [&str; 3] = ["target", "terceiros", ".git"];
+const IGNORED_FOLDERS: [&str; 3] = ["target", "third-party", ".git"];
 
-type Resultado<T> = Result<T, Box<dyn Error>>;
+type TaskResult<T> = Result<T, Box<dyn Error>>;
 
-struct Comentario {
-    linha: usize,
-    texto: String,
+struct Comment {
+    line: usize,
+    text: String,
 }
 
 fn main() -> ExitCode {
-    let comando = std::env::args().nth(1).unwrap_or_default();
-    let resultado = match comando.as_str() {
-        "comentarios" => recusar_comentarios(),
-        "verificar" => verificar(),
-        _ => Err("use: cargo xtask verificar | comentarios".into()),
+    let command = std::env::args().nth(1).unwrap_or_default();
+    let result = match command.as_str() {
+        "comments" => reject_comments(),
+        "verify" => verify(),
+        _ => Err("use: cargo xtask verify | comments".into()),
     };
-    match resultado {
+    match result {
         Ok(()) => ExitCode::SUCCESS,
-        Err(erro) => {
-            eprintln!("{erro}");
+        Err(error) => {
+            eprintln!("{error}");
             ExitCode::FAILURE
         }
     }
 }
 
-fn verificar() -> Resultado<()> {
-    recusar_comentarios()?;
+fn verify() -> TaskResult<()> {
+    reject_comments()?;
     cargo(&["fmt", "--all", "--check"])?;
     cargo(&[
         "clippy",
@@ -42,192 +42,186 @@ fn verificar() -> Resultado<()> {
     cargo(&["test", "--workspace"])
 }
 
-fn cargo(argumentos: &[&str]) -> Resultado<()> {
-    println!("cargo {}", argumentos.join(" "));
-    let situacao = Command::new("cargo")
-        .args(argumentos)
-        .current_dir(raiz())
+fn cargo(arguments: &[&str]) -> TaskResult<()> {
+    println!("cargo {}", arguments.join(" "));
+    let status = Command::new("cargo")
+        .args(arguments)
+        .current_dir(root())
         .status()?;
-    if situacao.success() {
+    if status.success() {
         Ok(())
     } else {
-        Err(format!("falhou: cargo {}", argumentos.join(" ")).into())
+        Err(format!("failed: cargo {}", arguments.join(" ")).into())
     }
 }
 
-fn raiz() -> PathBuf {
+fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .map(Path::to_path_buf)
-        .expect("xtask fica dentro da raiz do projeto")
+        .expect("xtask lives inside the root of the project")
 }
 
-fn recusar_comentarios() -> Resultado<()> {
-    let mut arquivos = Vec::new();
-    listar_rust(&raiz(), &mut arquivos)?;
+fn reject_comments() -> TaskResult<()> {
+    let mut files = Vec::new();
+    add_rust_files(&root(), &mut files)?;
     let mut total = 0;
-    for arquivo in &arquivos {
-        for comentario in comentarios(&fs::read_to_string(arquivo)?) {
+    for file in &files {
+        for comment in comments(&fs::read_to_string(file)?) {
             total += 1;
-            eprintln!(
-                "{}:{}: {}",
-                arquivo.display(),
-                comentario.linha,
-                comentario.texto
-            );
+            eprintln!("{}:{}: {}", file.display(), comment.line, comment.text);
         }
     }
     if total == 0 {
         Ok(())
     } else {
-        Err(format!("{total} comentário(s) no código").into())
+        Err(format!("{total} comment(s) in the code").into())
     }
 }
 
-fn listar_rust(pasta: &Path, arquivos: &mut Vec<PathBuf>) -> Resultado<()> {
-    for entrada in fs::read_dir(pasta)? {
-        let entrada = entrada?;
-        let caminho = entrada.path();
-        let nome = entrada.file_name();
-        if entrada.file_type()?.is_dir() {
-            if !PASTAS_IGNORADAS.iter().any(|ignorada| nome == *ignorada) {
-                listar_rust(&caminho, arquivos)?;
+fn add_rust_files(folder: &Path, files: &mut Vec<PathBuf>) -> TaskResult<()> {
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let path = entry.path();
+        let name = entry.file_name();
+        if entry.file_type()?.is_dir() {
+            if !IGNORED_FOLDERS.iter().any(|ignored| name == *ignored) {
+                add_rust_files(&path, files)?;
             }
-        } else if caminho.extension().is_some_and(|extensao| extensao == "rs") {
-            arquivos.push(caminho);
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            files.push(path);
         }
     }
     Ok(())
 }
 
-fn comentarios(codigo: &str) -> Vec<Comentario> {
-    let bytes = codigo.as_bytes();
-    let mut posicao = 0;
-    let mut encontrados = Vec::new();
-    while posicao < bytes.len() {
-        let resto = &bytes[posicao..];
-        let tamanho = match resto {
-            [b'/', b'/', ..] => ate_o_fim_da_linha(resto),
-            [b'/', b'*', ..] => bloco(resto),
-            [b'"', ..] => texto_entre(resto, b'"'),
-            [b'\'', ..] => letra_ou_tempo_de_vida(resto),
-            [b'r', b'"' | b'#', ..] => texto_cru(resto),
+fn comments(code: &str) -> Vec<Comment> {
+    let bytes = code.as_bytes();
+    let mut position = 0;
+    let mut found = Vec::new();
+    while position < bytes.len() {
+        let rest = &bytes[position..];
+        let length = match rest {
+            [b'/', b'/', ..] => to_the_end_of_the_line(rest),
+            [b'/', b'*', ..] => block(rest),
+            [b'"', ..] => text_between(rest, b'"'),
+            [b'\'', ..] => letter_or_lifetime(rest),
+            [b'r', b'"' | b'#', ..] => raw_text(rest),
             _ => 1,
         };
-        if resto.starts_with(b"//") || resto.starts_with(b"/*") {
-            encontrados.push(Comentario {
-                linha: codigo[..posicao].matches('\n').count() + 1,
-                texto: codigo[posicao..posicao + tamanho]
+        if rest.starts_with(b"//") || rest.starts_with(b"/*") {
+            found.push(Comment {
+                line: code[..position].matches('\n').count() + 1,
+                text: code[position..position + length]
                     .lines()
                     .next()
                     .unwrap_or("")
                     .to_owned(),
             });
         }
-        posicao += tamanho;
+        position += length;
     }
-    encontrados
+    found
 }
 
-fn ate_o_fim_da_linha(resto: &[u8]) -> usize {
-    resto
-        .iter()
+fn to_the_end_of_the_line(rest: &[u8]) -> usize {
+    rest.iter()
         .position(|byte| *byte == b'\n')
-        .unwrap_or(resto.len())
+        .unwrap_or(rest.len())
 }
 
-fn bloco(resto: &[u8]) -> usize {
-    let mut profundidade = 0;
-    let mut posicao = 0;
-    while posicao < resto.len() {
-        if resto[posicao..].starts_with(b"/*") {
-            profundidade += 1;
-            posicao += 2;
-        } else if resto[posicao..].starts_with(b"*/") {
-            profundidade -= 1;
-            posicao += 2;
-            if profundidade == 0 {
-                return posicao;
+fn block(rest: &[u8]) -> usize {
+    let mut depth = 0;
+    let mut position = 0;
+    while position < rest.len() {
+        if rest[position..].starts_with(b"/*") {
+            depth += 1;
+            position += 2;
+        } else if rest[position..].starts_with(b"*/") {
+            depth -= 1;
+            position += 2;
+            if depth == 0 {
+                return position;
             }
         } else {
-            posicao += 1;
+            position += 1;
         }
     }
-    resto.len()
+    rest.len()
 }
 
-fn texto_entre(resto: &[u8], aspas: u8) -> usize {
-    let mut posicao = 1;
-    while posicao < resto.len() {
-        match resto[posicao] {
-            b'\\' => posicao += 2,
-            byte if byte == aspas => return posicao + 1,
-            _ => posicao += 1,
+fn text_between(rest: &[u8], quote: u8) -> usize {
+    let mut position = 1;
+    while position < rest.len() {
+        match rest[position] {
+            b'\\' => position += 2,
+            byte if byte == quote => return position + 1,
+            _ => position += 1,
         }
     }
-    resto.len()
+    rest.len()
 }
 
-fn letra_ou_tempo_de_vida(resto: &[u8]) -> usize {
-    if resto.get(1) == Some(&b'\\') {
-        return texto_entre(resto, b'\'');
+fn letter_or_lifetime(rest: &[u8]) -> usize {
+    if rest.get(1) == Some(&b'\\') {
+        return text_between(rest, b'\'');
     }
-    let maior_letra = resto.len().min(6);
-    (2..maior_letra)
-        .find(|posicao| resto[*posicao] == b'\'')
-        .filter(|fim| std::str::from_utf8(&resto[1..*fim]).is_ok_and(|s| s.chars().count() == 1))
-        .map_or(1, |fim| fim + 1)
+    let longest_letter = rest.len().min(6);
+    (2..longest_letter)
+        .find(|position| rest[*position] == b'\'')
+        .filter(|end| std::str::from_utf8(&rest[1..*end]).is_ok_and(|s| s.chars().count() == 1))
+        .map_or(1, |end| end + 1)
 }
 
-fn texto_cru(resto: &[u8]) -> usize {
-    let cercas = resto[1..].iter().take_while(|byte| **byte == b'#').count();
-    if resto.get(1 + cercas) != Some(&b'"') {
+fn raw_text(rest: &[u8]) -> usize {
+    let hashes = rest[1..].iter().take_while(|byte| **byte == b'#').count();
+    if rest.get(1 + hashes) != Some(&b'"') {
         return 1;
     }
-    let inicio = cercas + 2;
-    let mut fecho = vec![b'"'];
-    fecho.resize(cercas + 1, b'#');
-    resto[inicio..]
-        .windows(fecho.len())
-        .position(|janela| janela == fecho)
-        .map_or(resto.len(), |fim| inicio + fim + fecho.len())
+    let start = hashes + 2;
+    let mut closing = vec![b'"'];
+    closing.resize(hashes + 1, b'#');
+    rest[start..]
+        .windows(closing.len())
+        .position(|window| window == closing)
+        .map_or(rest.len(), |end| start + end + closing.len())
 }
 
 #[cfg(test)]
-mod testes {
-    use super::comentarios;
+mod tests {
+    use super::comments;
 
-    fn linhas(codigo: &str) -> Vec<usize> {
-        comentarios(codigo).iter().map(|c| c.linha).collect()
+    fn lines(code: &str) -> Vec<usize> {
+        comments(code).iter().map(|c| c.line).collect()
     }
 
     #[test]
-    fn encontra_os_quatro_tipos_de_comentario() {
-        let codigo = "//! a\n/// b\nfn f() {}\n// c\nfn g() { /* d */ }\n";
-        assert_eq!(linhas(codigo), [1, 2, 4, 5]);
+    fn finds_the_four_kinds_of_comment() {
+        let code = "//! a\n/// b\nfn f() {}\n// c\nfn g() { /* d */ }\n";
+        assert_eq!(lines(code), [1, 2, 4, 5]);
     }
 
     #[test]
-    fn endereco_dentro_de_texto_nao_e_comentario() {
-        let codigo = "const A: &str = \"https://exemplo.com\";\nconst B: &str = r#\"/* x */\"#;\n";
-        assert!(linhas(codigo).is_empty());
+    fn an_address_inside_text_is_not_a_comment() {
+        let code = "const A: &str = \"https://example.com\";\nconst B: &str = r#\"/* x */\"#;\n";
+        assert!(lines(code).is_empty());
     }
 
     #[test]
-    fn documentacao_em_arquivo_separado_e_aceita() {
-        let codigo = "#[doc = include_str!(\"../a.md\")]\npub fn f() {}\n";
-        assert!(linhas(codigo).is_empty());
+    fn documentation_in_a_separate_file_is_accepted() {
+        let code = "#[doc = include_str!(\"../a.md\")]\npub fn f() {}\n";
+        assert!(lines(code).is_empty());
     }
 
     #[test]
-    fn letras_e_tempos_de_vida_nao_confundem_a_leitura() {
-        let codigo = "fn f<'a>(x: &'a str) -> char { '\"' }\nconst B: char = '\\'';\nconst E: char = 'é';\n// aqui\n";
-        assert_eq!(linhas(codigo), [4]);
+    fn letters_and_lifetimes_do_not_confuse_the_reading() {
+        let code = "fn f<'a>(x: &'a str) -> char { '\"' }\nconst B: char = '\\'';\nconst E: char = 'é';\n// here\n";
+        assert_eq!(lines(code), [4]);
     }
 
     #[test]
-    fn bloco_dentro_de_bloco_conta_uma_vez() {
-        let codigo = "/* a /* b */ c */\nfn f() {}\n// d\n";
-        assert_eq!(linhas(codigo), [1, 3]);
+    fn a_block_inside_a_block_counts_once() {
+        let code = "/* a /* b */ c */\nfn f() {}\n// d\n";
+        assert_eq!(lines(code), [1, 3]);
     }
 }
